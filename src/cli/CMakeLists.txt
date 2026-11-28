@@ -1,0 +1,6 @@
+add_library(AsulRegistryCommands STATIC cli.cpp)
+target_link_libraries(AsulRegistryCommands PUBLIC Asul::RegistryManager)
+if(ASUL_REGISTRY_BUILD_CLI)
+  add_executable(AsulRegistryManager_CLI main.cpp)
+  target_link_libraries(AsulRegistryManager_CLI PRIVATE AsulRegistryCommands)
+endif()

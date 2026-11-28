@@ -1,0 +1,6 @@
+add_executable(registry_tests registry_tests.cpp)
+target_link_libraries(registry_tests PRIVATE Asul::RegistryManager)
+add_test(NAME registry_memory COMMAND registry_tests)
+if(TARGET AsulRegistryManager_CLI)
+  add_test(NAME registry_cli_contract COMMAND ${CMAKE_COMMAND} -DCLI=$<TARGET_FILE:AsulRegistryManager_CLI> -P ${CMAKE_CURRENT_SOURCE_DIR}/cli.cmake)
+endif()
