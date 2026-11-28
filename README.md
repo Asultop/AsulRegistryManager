@@ -45,3 +45,15 @@ auto plan = registry.run({{Setting::Cadence, 7}}); // 默认只读
 
 显示名与说明按具体策略重新编写。游戏录制策略由微软标注为仅在 Windows 10 桌面版强制执行。存储感知适用于支持这些策略的 Windows 10 1903 及更新版本。组织管理的设备应以管理员分配的策略为准。
 
+
+## 每个程序的 PerfOptions
+
+`PerfOptions.h` 提供 `scanImages()`、`readPerf()`、`previewPerf()` 和 `applyPerf()`。扫描枚举 64 位 HKLM 的 Image File Execution Options 下的 `.exe` 子键，包含尚未配置优先级的程序。目标固定为 `程序名\PerfOptions` 下的两个 DWORD。传入 UTF-8 文件名，`std::nullopt` 表示移除所选值。
+
+```powershell
+.\AsulRegistryManager_CLI.exe --ifeo-scan --format json
+.\AsulRegistryManager_CLI.exe --ifeo-set 示例.exe CpuPriorityClass 6 --dry-run --format json
+.\AsulRegistryManager_CLI.exe --ifeo-reset 示例.exe IoPriority --dry-run --format json
+```
+
+CPU 可选值为 1 空闲、5 低于正常、2 正常、6 高于正常、3 高、4 实时。I/O 可选值为 0 很低、1 低、2 正常。现有的其他 DWORD 数值仍可读取。应用后重新启动目标程序以使用新的启动策略。

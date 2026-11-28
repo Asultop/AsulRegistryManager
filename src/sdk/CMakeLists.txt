@@ -1,4 +1,4 @@
-add_library(AsulRegistryManager STATIC catalog.cpp manager.cpp windows.cpp)
+add_library(AsulRegistryManager STATIC catalog.cpp manager.cpp windows.cpp perf.cpp)
 add_library(Asul::RegistryManager ALIAS AsulRegistryManager)
 target_include_directories(AsulRegistryManager PUBLIC ${PROJECT_SOURCE_DIR}/include)
 target_compile_features(AsulRegistryManager PUBLIC cxx_std_17)

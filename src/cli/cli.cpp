@@ -1,7 +1,9 @@
 #define WIN32_LEAN_AND_MEAN
 #include "AsulRegistryManager/Cli.h"
+#include "AsulRegistryManager/PerfOptions.h"
 #include <algorithm>
 #include <charconv>
+#include <filesystem>
 #include <iostream>
 #include <sstream>
 #include <stdexcept>
@@ -137,10 +139,54 @@ Output execute(const Options &o, const std::vector<Profile> &profiles) {
     std::string help =
         "--list [--option-flag gaming,network,storage,browser|all] | --get ID "
         "| --set ID VALUE | --enable ID | --disable ID | --reset ID";
+    help += " | --ifeo-scan | --ifeo-set IMAGE CpuPriorityClass|IoPriority "
+            "VALUE | --ifeo-reset IMAGE FIELD";
     if (!profiles.empty())
       help += " | --profiles | --apply [PROFILE]";
     help += "   [--dry-run] [--format text|json]";
     out.add(quote(help), help);
+    return out;
+  }
+  if (cmd == "--ifeo-scan" && a.size() == 1) {
+    for (const auto &image : scanImages()) {
+      Strings fields, summary;
+      for (auto field : {PerfField::CpuPriorityClass, PerfField::IoPriority}) {
+        auto name = std::string(fieldName(field));
+        try {
+          auto value = number(readPerf({image, field}));
+          fields.push_back(quote(name) + ":" + value);
+          summary.push_back(name + "=" + value);
+        } catch (const std::exception &e) {
+          fields.push_back(quote(name) + ":{\"error\":" + quote(e.what()) +
+                           "}");
+          summary.push_back(e.what());
+        }
+      }
+      out.add("{\"image\":" + quote(image) + "," + join(fields, ",") + "}",
+              image + "  " + join(summary, "  "));
+    }
+    return out;
+  }
+  if ((cmd == "--ifeo-set" && a.size() == 4) ||
+      (cmd == "--ifeo-reset" && a.size() == 3)) {
+    PerfField field;
+    if (a[2] == "CpuPriorityClass")
+      field = PerfField::CpuPriorityClass;
+    else if (a[2] == "IoPriority")
+      field = PerfField::IoPriority;
+    else
+      throw std::invalid_argument("Expected CpuPriorityClass or IoPriority");
+    Value desired;
+    if (cmd == "--ifeo-set")
+      desired = parseNumber(a[3]);
+    auto change = previewPerf({a[1], field}, desired);
+    if (!o.dry)
+      applyPerf(change);
+    auto path = "HKLM\\" + perfKey(a[1]);
+    auto before = number(change.before), after = number(change.after);
+    out.add("{\"path\":" + quote(path) + ",\"valueName\":" + quote(a[2]) +
+                ",\"before\":" + before + ",\"after\":" + after + "}",
+            path + "\\" + a[2] + "  " + before + " -> " + after);
     return out;
   }
   if (cmd == "--list" && a.size() == 1) {
@@ -236,5 +282,14 @@ int runCLI(int argc, char **argv, const std::vector<Profile> &profiles) {
       print(std::string(e.what()) + "\n", true);
     return 1;
   }
+}
+int runCLI(int argc, wchar_t **argv, const std::vector<Profile> &profiles) {
+  std::vector<std::string> utf8;
+  std::vector<char *> args;
+  for (int i = 0; i < argc; ++i)
+    utf8.push_back(std::filesystem::path(argv[i]).u8string());
+  for (auto &arg : utf8)
+    args.push_back(arg.data());
+  return runCLI(argc, args.data(), profiles);
 }
 } // namespace asul

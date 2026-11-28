@@ -1,2 +1,2 @@
 #include "AsulRegistryManager/Cli.h"
-int main(int argc, char **argv) { return asul::runCLI(argc, argv); }
+int wmain(int argc, wchar_t **argv) { return asul::runCLI(argc, argv); }
