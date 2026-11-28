@@ -193,9 +193,27 @@ Output execute(const Options &o, const std::vector<Profile> &profiles) {
   }
   return out;
 }
+// Write UTF-16 to a console and plain UTF-8 to pipes/files without changing
+// the shared console's code page.
+void print(const std::string &text, bool error = false) {
+  HANDLE handle = GetStdHandle(error ? STD_ERROR_HANDLE : STD_OUTPUT_HANDLE);
+  DWORD mode = 0;
+  if (GetConsoleMode(handle, &mode)) {
+    const int length = MultiByteToWideChar(
+        CP_UTF8, 0, text.data(), static_cast<int>(text.size()), nullptr, 0);
+    std::wstring wide(length, L' ');
+    if (length > 0 && MultiByteToWideChar(CP_UTF8, 0, text.data(),
+                                          static_cast<int>(text.size()),
+                                          wide.data(), length)) {
+      DWORD written = 0;
+      if (WriteConsoleW(handle, wide.data(), length, &written, nullptr))
+        return;
+    }
+  }
+  (error ? std::cerr : std::cout) << text;
+}
 } // namespace
 int runCLI(int argc, char **argv, const std::vector<Profile> &profiles) {
-  SetConsoleOutputCP(CP_UTF8);
   bool json = false;
   for (int i = 1; i + 1 < argc; i++)
     if (std::string(argv[i]) == "--format" &&
@@ -205,17 +223,17 @@ int runCLI(int argc, char **argv, const std::vector<Profile> &profiles) {
     auto o = parse(argc, argv);
     auto out = execute(o, profiles);
     if (json)
-      std::cout << "{\"ok\":true,\"command\":" << quote(o.args.front())
-                << ",\"dryRun\":" << (o.dry ? "true" : "false")
-                << ",\"items\":[" << join(out.rows, ",") << "]}\n";
+      print("{\"ok\":true,\"command\":" + quote(o.args.front()) +
+            ",\"dryRun\":" + (o.dry ? "true" : "false") + ",\"items\":[" +
+            join(out.rows, ",") + "]}\n");
     else
-      std::cout << (o.dry ? "DRY RUN\n" : "") << join(out.lines, "\n") << '\n';
+      print((o.dry ? "DRY RUN\n" : "") + join(out.lines, "\n") + "\n");
     return 0;
   } catch (const std::exception &e) {
     if (json)
-      std::cout << "{\"ok\":false,\"error\":" << quote(e.what()) << "}\n";
+      print("{\"ok\":false,\"error\":" + quote(e.what()) + "}\n");
     else
-      std::cerr << e.what() << '\n';
+      print(std::string(e.what()) + "\n", true);
     return 1;
   }
 }
