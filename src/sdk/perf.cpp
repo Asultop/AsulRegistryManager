@@ -16,7 +16,7 @@ const std::vector<Choice> &perfChoices(PerfField f) {
   static const std::vector<Choice> cpu = {{1, "空闲"}, {5, "低于正常"},
                                           {2, "正常"}, {6, "高于正常"},
                                           {3, "高"},   {4, "实时"}};
-  static const std::vector<Choice> io = {{0, "很低"}, {1, "低"}, {2, "正常"}};
+  static const std::vector<Choice> io = {{0, "很低"}, {1, "低"}, {2, "正常"}, {3, "高（原始值）"}};
   fieldName(f);
   return f == PerfField::CpuPriorityClass ? cpu : io;
 }
